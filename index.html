@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Tracker</title>
+    <style>
+        :root {
+            --primary-color: #6a11cb;
+            --secondary-color: #2575fc;
+            --background-color: #f0f2f5;
+            --widget-background: #ffffff;
+            --text-color: #333;
+            --widget-header-color: #e9eaf0;
+            --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            width: 100%;
+            max-width: 1200px;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            color: var(--primary-color);
+        }
+
+        .sales-entry {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .sale-button {
+            padding: 15px 30px;
+            font-size: 1.2em;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        #btn-bts {
+            background: linear-gradient(45deg, #ff6b6b, #f06595);
+        }
+
+        #btn-cv {
+            background: linear-gradient(45deg, #63e6be, #38d9a9);
+        }
+
+        #btn-pp {
+            background: linear-gradient(45deg, #fcc419, #ffc93c);
+        }
+
+        .sale-button:hover {
+            opacity: 0.9;
+        }
+
+        .widget-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .widget {
+            background-color: var(--widget-background);
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            position: relative;
+        }
+
+        .widget-header {
+            background-color: var(--widget-header-color);
+            padding: 10px 20px;
+            margin: -20px -20px 20px -20px;
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+            cursor: grab;
+            font-weight: bold;
+        }
+
+        .widget-content .count {
+            font-size: 3em;
+            font-weight: bold;
+            text-align: center;
+            color: var(--secondary-color);
+        }
+
+        #recent-sales-log {
+            list-style-type: none;
+            padding: 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        #recent-sales-log li {
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Modern Sales Tracker</h1>
+    </header>
+
+    <section class="sales-entry">
+        <button class="sale-button" id="btn-bts">Record BTS Sale</button>
+        <button class="sale-button" id="btn-cv">Record CV Sale</button>
+        <button class="sale-button" id="btn-pp">Record PP Sale</button>
+    </section>
+
+    <main class="widget-container" id="widget-container">
+        <div class="widget" id="widget-bts-sales">
+            <div class="widget-header">BTS Sales</div>
+            <div class="widget-content">
+                <p class="count" id="bts-count">0</p>
+            </div>
+        </div>
+        <div class="widget" id="widget-cv-sales">
+            <div class="widget-header">CV Sales</div>
+            <div class="widget-content">
+                <p class="count" id="cv-count">0</p>
+            </div>
+        </div>
+        <div class="widget" id="widget-pp-sales">
+            <div class="widget-header">PP Sales</div>
+            <div class="widget-content">
+                <p class="count" id="pp-count">0</p>
+            </div>
+        </div>
+        <div class="widget" id="widget-recent-sales">
+            <div class="widget-header">Recent Sales Log</div>
+            <div class="widget-content">
+                <ul id="recent-sales-log"></ul>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const btsCountEl = document.getElementById('bts-count');
+            const cvCountEl = document.getElementById('cv-count');
+            const ppCountEl = document.getElementById('pp-count');
+            const recentSalesLogEl = document.getElementById('recent-sales-log');
+
+            const googleSheetUrl = 'https://script.google.com/macros/s/AKfycbwLIm5rF2Rjpv46IXEnOPhZ5cga7x_NGwTB1GKYes8l02w-2l_gOfrSMM3ifoXWGvdu/exec';
+
+            let sales = {
+                bts: 0,
+                cv: 0,
+                pp: 0,
+                log: []
+            };
+
+            const checkAndResetData = () => {
+                const today = new Date().toLocaleDateString();
+                const lastVisitDate = localStorage.getItem('lastVisitDate');
+
+                if (lastVisitDate !== today) {
+                    localStorage.setItem('salesData', JSON.stringify({ bts: 0, cv: 0, pp: 0, log: [] }));
+                    localStorage.setItem('lastVisitDate', today);
+                }
+            };
+
+            const loadSalesData = () => {
+                checkAndResetData();
+                const savedSales = JSON.parse(localStorage.getItem('salesData'));
+                if (savedSales) {
+                    sales = savedSales;
+                }
+                updateUI();
+            };
+
+            const saveSalesData = () => {
+                localStorage.setItem('salesData', JSON.stringify(sales));
+            };
+
+            const updateUI = () => {
+                btsCountEl.textContent = sales.bts;
+                cvCountEl.textContent = sales.cv;
+                ppCountEl.textContent = sales.pp;
+                recentSalesLogEl.innerHTML = '';
+                sales.log.forEach(entry => {
+                    const li = document.createElement('li');
+                    li.textContent = `[${new Date(entry.time).toLocaleTimeString()}] Sale of ${entry.product}`;
+                    recentSalesLogEl.prepend(li);
+                });
+            };
+
+            const recordSale = (product) => {
+                sales[product]++;
+                const logEntry = { product: product.toUpperCase(), time: new Date().toISOString() };
+                sales.log.push(logEntry);
+                if (sales.log.length > 20) {
+                    sales.log.shift();
+                }
+                saveSalesData();
+                updateUI();
+                sendToGoogleSheet(logEntry.product);
+            };
+
+            const sendToGoogleSheet = (product) => {
+                if (googleSheetUrl === 'YOUR_GOOGLE_SHEET_WEB_APP_URL') {
+                    console.warn('Google Sheet URL not configured.');
+                    return;
+                }
+                fetch(googleSheetUrl, {
+                    method: 'POST',
+                    mode: 'no-cors', // Important for cross-origin requests to Google Scripts
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ product: product }),
+                }).catch(error => console.error('Error sending data to Google Sheet:', error));
+            };
+
+            document.getElementById('btn-bts').addEventListener('click', () => recordSale('bts'));
+            document.getElementById('btn-cv').addEventListener('click', () => recordSale('cv'));
+            document.getElementById('btn-pp').addEventListener('click', () => recordSale('pp'));
+
+            // Draggable Widget Logic
+            const widgetContainer = document.getElementById('widget-container');
+            let draggedItem = null;
+
+            widgetContainer.addEventListener('mousedown', e => {
+                if (e.target.classList.contains('widget-header')) {
+                    draggedItem = e.target.closest('.widget');
+                    draggedItem.style.cursor = 'grabbing';
+                }
+            });
+
+            document.addEventListener('mouseup', () => {
+                if (draggedItem) {
+                    draggedItem.style.cursor = 'grab';
+                    draggedItem = null;
+                }
+            });
+
+            widgetContainer.addEventListener('dragover', e => {
+                e.preventDefault();
+                const afterElement = getDragAfterElement(widgetContainer, e.clientY);
+                const draggable = document.querySelector('.widget:active');
+                if (afterElement == null) {
+                    widgetContainer.appendChild(draggedItem);
+                } else {
+                    widgetContainer.insertBefore(draggedItem, afterElement);
+                }
+            });
+
+            function getDragAfterElement(container, y) {
+                const draggableElements = [...container.querySelectorAll('.widget:not(:active)')];
+
+                return draggableElements.reduce((closest, child) => {
+                    const box = child.getBoundingClientRect();
+                    const offset = y - box.top - box.height / 2;
+                    if (offset < 0 && offset > closest.offset) {
+                        return { offset: offset, element: child };
+                    } else {
+                        return closest;
+                    }
+                }, { offset: Number.NEGATIVE_INFINITY }).element;
+            }
+
+
+            loadSalesData();
+        });
+    </script>
+</body>
+
+</html>
